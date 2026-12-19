@@ -16,7 +16,10 @@ clean-targets:
   - "dbt_packages"
 
 quoting:
-  database: false
+  # On BigQuery the database is the project id, and project ids carry hyphens.
+  # Unquoted, `create schema my-gcp-project.raw_retail` parses as a subtraction
+  # and the run dies before a single model is built.
+  database: true
   schema: false
   identifier: false
 
