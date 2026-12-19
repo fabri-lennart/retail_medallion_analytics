@@ -7,6 +7,15 @@ version: 2
 #
 # `column_types` is deliberately explicit: it pins the contract at the boundary
 # rather than letting each warehouse guess from the CSV.
+#
+# The type names are BigQuery's (`string`, `int64`, `bool`), because BigQuery
+# rejects anything else. DuckDB accepts all of them as aliases for its own
+# VARCHAR / BIGINT / BOOLEAN, so one spelling holds for every target.
+#
+# `numeric` carries no precision or scale: BigQuery's seed loader validates the
+# type against a fixed list of names and refuses `numeric(18, 2)`. Both targets
+# still store it as exact decimal - no float drift on money - and every model
+# rounds to 2 places anyway.
 
 seeds:
   - name: erp_stores
@@ -14,12 +23,12 @@ seeds:
       Raw store master data exported from the ERP. One row per physical store.
     config:
       column_types:
-        store_id: varchar
-        store_name: varchar
-        region: varchar
-        city: varchar
-        country_code: varchar
-        store_type: varchar
+        store_id: string
+        store_name: string
+        region: string
+        city: string
+        country_code: string
+        store_type: string
         opened_date: date
     columns:
       - name: store_id
@@ -43,14 +52,14 @@ seeds:
       Category casing is inconsistent in the source; staging normalises it.
     config:
       column_types:
-        product_id: varchar
-        product_name: varchar
-        category: varchar
-        subcategory: varchar
-        brand: varchar
-        unit_cost_amount: numeric(18, 2)
-        list_price_amount: numeric(18, 2)
-        is_active: boolean
+        product_id: string
+        product_name: string
+        category: string
+        subcategory: string
+        brand: string
+        unit_cost_amount: numeric
+        list_price_amount: numeric
+        is_active: bool
     columns:
       - name: product_id
         description: Natural key of the product.
@@ -75,15 +84,15 @@ seeds:
       Emails arrive with mixed casing and stray whitespace.
     config:
       column_types:
-        customer_id: varchar
-        first_name: varchar
-        last_name: varchar
-        email: varchar
+        customer_id: string
+        first_name: string
+        last_name: string
+        email: string
         signup_date: date
-        loyalty_tier: varchar
+        loyalty_tier: string
         birth_date: date
-        city: varchar
-        country_code: varchar
+        city: string
+        country_code: string
     columns:
       - name: customer_id
         description: Natural key of the customer.
@@ -110,14 +119,14 @@ seeds:
       `customer_id` is empty for guest checkouts.
     config:
       column_types:
-        order_id: varchar
-        store_id: varchar
-        customer_id: varchar
+        order_id: string
+        store_id: string
+        customer_id: string
         order_ts: timestamp
-        channel: varchar
-        payment_method: varchar
-        order_status: varchar
-        currency_code: varchar
+        channel: string
+        payment_method: string
+        order_status: string
+        currency_code: string
     columns:
       - name: order_id
         description: Natural key of the order, assigned by the POS.
@@ -141,14 +150,14 @@ seeds:
       Raw order lines from the point-of-sale system. One row per product per order.
     config:
       column_types:
-        order_line_id: varchar
-        order_id: varchar
-        product_id: varchar
-        quantity: integer
-        unit_price_amount: numeric(18, 2)
-        discount_amount: numeric(18, 2)
-        tax_amount: numeric(18, 2)
-        is_returned: boolean
+        order_line_id: string
+        order_id: string
+        product_id: string
+        quantity: int64
+        unit_price_amount: numeric
+        discount_amount: numeric
+        tax_amount: numeric
+        is_returned: bool
     columns:
       - name: order_line_id
         description: Natural key of the order line, assigned by the POS.
@@ -174,10 +183,10 @@ seeds:
     config:
       column_types:
         snapshot_date: date
-        store_id: varchar
-        product_id: varchar
-        quantity_on_hand: integer
-        reorder_point: integer
+        store_id: string
+        product_id: string
+        quantity_on_hand: int64
+        reorder_point: int64
     columns:
       - name: snapshot_date
         description: Date the snapshot was taken. Snapshots run every Monday.
