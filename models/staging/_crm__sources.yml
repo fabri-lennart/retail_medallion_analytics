@@ -1,0 +1,34 @@
+version: 2
+
+sources:
+  - name: crm
+    description: >
+      Customer relationship management system. Owns customer identity, contact
+      details and loyalty tier.
+    database: "{{ target.database }}"
+    schema: raw_retail
+
+    tables:
+      - name: customers
+        identifier: crm_customers
+        description: Customer records. One row per customer.
+        columns:
+          - name: customer_id
+            description: Natural key of the customer.
+            data_tests:
+              - unique
+              - not_null
+          - name: first_name
+            description: Customer given name.
+          - name: last_name
+            description: Customer family name.
+          - name: email
+            description: Contact email. Arrives with mixed casing and stray whitespace.
+          - name: signup_date
+            description: Date the customer account was created.
+          - name: loyalty_tier
+            description: Loyalty programme tier the customer currently sits in.
+          - name: birth_date
+            description: Customer date of birth.
+          - name: country_code
+            description: ISO 3166-1 alpha-2 country of the customer's address.

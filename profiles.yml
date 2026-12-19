@@ -1,0 +1,26 @@
+# dev -> DuckDB file, ci -> DuckDB in-memory, prod -> BigQuery (env vars only).
+# Select with: uv run dbt build --target dev
+retail_medallion_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: target/retail_medallion_analytics.duckdb
+      schema: main
+      threads: 4
+
+    ci:
+      type: duckdb
+      path: ":memory:"
+      schema: main
+      threads: 4
+
+    prod:
+      type: bigquery
+      method: "{{ env_var('DBT_BIGQUERY_METHOD', 'oauth') }}"
+      project: "{{ env_var('DBT_BIGQUERY_PROJECT', 'not-set') }}"
+      dataset: "{{ env_var('DBT_BIGQUERY_DATASET', 'retail_analytics') }}"
+      location: "{{ env_var('DBT_BIGQUERY_LOCATION', 'EU') }}"
+      threads: 8
+      priority: interactive
+      job_retries: 1

@@ -1,0 +1,161 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/godatadriven/dbt-bouncer/main/schema.json
+#
+# Needs target/: dbt build (manifest, run_results) and dbt docs generate (catalog).
+# Run: uv run dbt-bouncer --config-file dbt_bouncer.yml
+
+dbt_artifacts_dir: target
+
+manifest_checks:
+  # Naming
+  - name: check_model_names
+    description: Staging models are named stg_<source>__<entity>.
+    include: ^models/staging
+    model_name_pattern: ^stg_[a-z0-9]+__[a-z0-9_]+$
+
+  - name: check_model_names
+    description: Intermediate models are named int_<entity>_<verb>.
+    include: ^models/intermediate
+    model_name_pattern: ^int_[a-z0-9_]+$
+
+  - name: check_model_names
+    description: Marts are facts or dimensions, nothing else.
+    include: ^models/marts
+    model_name_pattern: ^(fct|dim)_[a-z0-9_]+$
+
+  - name: check_model_column_names
+    description: Columns are snake_case, lower-case only.
+    column_name_pattern: ^[a-z_0-9]+$
+
+  - name: check_source_names
+    description: Source names are snake_case and name the system, not the table.
+    source_name_pattern: ^[a-z_0-9]+$
+
+  - name: check_seed_names
+    description: Seeds are named <source-system>_<entity>, matching their source.
+    seed_name_pattern: ^(pos|erp|crm)_[a-z0-9_]+$
+
+  # Layer boundaries: sources -> staging -> intermediate -> marts, forward only
+  - name: check_lineage_permitted_upstream_models
+    description: Staging reads sources only, never another model.
+    include: ^models/staging
+    upstream_path_pattern: $^
+
+  - name: check_lineage_permitted_upstream_models
+    description: Intermediate reads staging or other intermediate models.
+    include: ^models/intermediate
+    upstream_path_pattern: ^models/staging|^models/intermediate
+
+  - name: check_lineage_permitted_upstream_models
+    description: Marts read staging or intermediate, never a source directly.
+    include: ^models/marts
+    upstream_path_pattern: ^models/staging|^models/intermediate
+
+  - name: check_lineage_source_cannot_be_used
+    description: Only staging may reference a source.
+    include: ^models/intermediate|^models/marts
+
+  - name: check_model_depends_on_multiple_sources
+    description: A model fans in from one source system at a time.
+
+  - name: check_model_does_not_directly_join_to_source
+    description: Join refs to refs; a source is read once, in staging.
+
+  # Materialization per layer
+  - name: check_model_materialization_permitted
+    description: Staging is a view. It is a rename, not a copy.
+    include: ^models/staging
+    permitted_materializations:
+      - view
+
+  - name: check_model_materialization_permitted
+    description: Intermediate is ephemeral or a view. BI never queries it.
+    include: ^models/intermediate
+    permitted_materializations:
+      - ephemeral
+      - view
+
+  - name: check_model_materialization_permitted
+    description: Marts are physical, so BI reads a table and not a view chain.
+    include: ^models/marts
+    permitted_materializations:
+      - incremental
+      - table
+
+  - name: check_model_incremental_has_unique_key
+    description: An incremental model without a unique key duplicates on rerun.
+
+  - name: check_model_max_chained_views
+    description: >
+      Cap the view-on-view chain before query plans get expensive. Ephemeral
+      models are excluded: they are inlined as CTEs, so they cost nothing at
+      query time.
+    materializations_to_include:
+      - view
+    max_chained_views: 6
+
+  # Documentation
+  - name: check_model_description_populated
+    description: Every model says what it is and at what grain.
+
+  - name: check_model_documentation_coverage
+    description: No undocumented models, anywhere.
+    min_model_documentation_coverage_pct: 100
+
+  - name: check_model_has_properties_file
+    description: Every model has a _<layer>__models.yml entry.
+
+  - name: check_model_documented_in_same_directory
+    description: The YAML lives next to the SQL it documents.
+
+  - name: check_model_column_description_populated
+    description: Mart columns are what analysts read. They get a description.
+    include: ^models/marts
+
+  - name: check_seed_description_populated
+    description: Raw data is described too, not just the models built on it.
+
+  - name: check_source_description_populated
+    description: Every source table says what the upstream system sends.
+
+  - name: check_macro_description_populated
+    description: Macros are code others call blind. They get a description.
+
+  - name: check_macro_arguments_description_populated
+    description: Every macro argument is described.
+
+  # Testing
+  - name: check_model_has_unique_test
+    description: Every model proves its grain, single-column or composite.
+    accepted_uniqueness_tests:
+      - unique
+      - dbt_utils.unique_combination_of_columns
+
+  - name: check_model_has_tests_by_type
+    description: Every model carries at least one schema test.
+    min_number_of_schema_tests: 1
+
+  # Code hygiene
+  - name: check_model_hard_coded_references
+    description: No hard-coded table names. Use ref() or source().
+
+  - name: check_model_has_semi_colon
+    description: Models do not end with a semicolon; dbt wraps the query.
+
+  - name: check_model_max_number_of_lines
+    description: A model longer than this is two models.
+    max_number_of_lines: 150
+
+catalog_checks:
+  - name: check_columns_are_all_documented
+    description: Every column that exists in the warehouse is in the YAML.
+
+  - name: check_seed_columns_are_all_documented
+    description: Every column in a seed CSV is in the YAML.
+
+  # check_seed_max_row_count is omitted: the DuckDB adapter does not emit row
+  # counts to the catalog, so it errors instead of reporting. Capped in CI.
+
+run_results_checks:
+  - name: check_run_results_max_execution_time
+    description: No node takes more than a minute on the local DuckDB target.
+    max_execution_time_seconds: 60

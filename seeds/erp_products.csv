@@ -1,0 +1,65 @@
+product_id,product_name,category,subcategory,brand,unit_cost_amount,list_price_amount,is_active
+P0001,Nova Earbuds,Electronics,Audio,Nova,106.37,186.15,true
+P0002,Akustik Earbuds,Electronics,Audio,Akustik,90.55,158.46,true
+P0003,Pulse Earbuds,Electronics,Audio,Pulse,70.18,122.82,true
+P0004,Nova Headphones,Electronics,Audio,Nova,109.82,192.19,true
+P0005,Akustik Headphones,Electronics,Audio,Akustik,97.21,170.12,true
+P0006,Pulse Headphones,Electronics,Audio,Pulse,21.00,36.75,true
+P0007,Nova Speaker,ELECTRONICS,Audio,Nova,104.98,183.72,true
+P0008,Akustik Speaker,Electronics,Audio,Akustik,87.46,153.05,true
+P0009,Pulse Speaker,Electronics,Audio,Pulse,63.01,110.27,true
+P0010,Nova Soundbar,Electronics,Audio,Nova,84.93,148.63,true
+P0011,Akustik Soundbar,Electronics,Audio,Akustik,22.46,39.30,true
+P0012,Pulse Soundbar,Electronics,Audio,Pulse,92.33,161.58,true
+P0013,Nova Fitness Band,Electronics,Wearables,Nova,106.37,196.78,true
+P0014,Kinetic Fitness Band,ELECTRONICS,Wearables,Kinetic,69.48,128.54,true
+P0015,Nova Smartwatch,Electronics,Wearables,Nova,56.96,105.38,true
+P0016,Kinetic Smartwatch,Electronics,Wearables,Kinetic,177.68,328.71,true
+P0017,Nova Sleep Tracker,Electronics,Wearables,Nova,158.29,292.84,true
+P0018,Kinetic Sleep Tracker,Electronics,Wearables,Kinetic,147.29,272.49,true
+P0019,Hearth Frying Pan,Home & Kitchen,Cookware,Hearth,14.73,30.93,true
+P0020,Copperline Frying Pan,Home & Kitchen,Cookware,Copperline,58.99,123.88,true
+P0021,Hearth Saucepan,HOME & KITCHEN,Cookware,Hearth,43.07,90.45,true
+P0022,Copperline Saucepan,Home & Kitchen,Cookware,Copperline,47.66,100.09,true
+P0023,Hearth Dutch Oven,Home & Kitchen,Cookware,Hearth,82.66,173.59,false
+P0024,Copperline Dutch Oven,Home & Kitchen,Cookware,Copperline,35.81,75.20,true
+P0025,Hearth Knife Set,Home & Kitchen,Cookware,Hearth,73.07,153.45,true
+P0026,Copperline Knife Set,Home & Kitchen,Cookware,Copperline,92.56,194.38,true
+P0027,Hearth Kettle,Home & Kitchen,Small Appliances,Hearth,43.63,82.90,true
+P0028,Volt Kettle,HOME & KITCHEN,Small Appliances,Volt,126.00,239.40,true
+P0029,Hearth Toaster,Home & Kitchen,Small Appliances,Hearth,122.03,231.86,true
+P0030,Volt Toaster,Home & Kitchen,Small Appliances,Volt,73.46,139.57,true
+P0031,Hearth Blender,Home & Kitchen,Small Appliances,Hearth,86.49,164.33,true
+P0032,Volt Blender,Home & Kitchen,Small Appliances,Volt,112.83,214.38,true
+P0033,Hearth Coffee Machine,Home & Kitchen,Small Appliances,Hearth,26.74,50.81,true
+P0034,Volt Coffee Machine,Home & Kitchen,Small Appliances,Volt,59.23,112.54,true
+P0035,Northbound Rain Jacket,APPAREL,Outerwear,Northbound,111.96,268.70,true
+P0036,Fieldcraft Rain Jacket,Apparel,Outerwear,Fieldcraft,161.07,386.57,true
+P0037,Northbound Parka,Apparel,Outerwear,Northbound,101.01,242.42,true
+P0038,Fieldcraft Parka,Apparel,Outerwear,Fieldcraft,42.12,101.09,true
+P0039,Northbound Fleece,Apparel,Outerwear,Northbound,136.85,328.44,true
+P0040,Fieldcraft Fleece,Apparel,Outerwear,Fieldcraft,106.42,255.41,true
+P0041,Northbound Windbreaker,Apparel,Outerwear,Northbound,153.42,368.21,true
+P0042,Fieldcraft Windbreaker,APPAREL,Outerwear,Fieldcraft,61.34,147.22,true
+P0043,Northbound Trail Runner,Apparel,Footwear,Northbound,64.29,147.87,true
+P0044,Stride Trail Runner,Apparel,Footwear,Stride,42.96,98.81,true
+P0045,Northbound Walking Boot,Apparel,Footwear,Northbound,49.10,112.93,true
+P0046,Stride Walking Boot,Apparel,Footwear,Stride,59.72,137.36,false
+P0047,Northbound Sneaker,Apparel,Footwear,Northbound,89.75,206.42,true
+P0048,Stride Sneaker,Apparel,Footwear,Stride,87.34,200.88,true
+P0049,Daybreak Espresso Beans,GROCERY,Coffee & Tea,Daybreak,13.46,22.21,true
+P0050,Roastery No.4 Espresso Beans,Grocery,Coffee & Tea,Roastery No.4,19.49,32.16,true
+P0051,Daybreak Filter Coffee,Grocery,Coffee & Tea,Daybreak,5.98,9.87,true
+P0052,Roastery No.4 Filter Coffee,Grocery,Coffee & Tea,Roastery No.4,13.41,22.13,true
+P0053,Daybreak Green Tea,Grocery,Coffee & Tea,Daybreak,17.74,29.27,true
+P0054,Roastery No.4 Green Tea,Grocery,Coffee & Tea,Roastery No.4,16.69,27.54,true
+P0055,Daybreak Chai Blend,Grocery,Coffee & Tea,Daybreak,4.09,6.75,true
+P0056,Roastery No.4 Chai Blend,GROCERY,Coffee & Tea,Roastery No.4,15.64,25.81,true
+P0057,Daybreak Oat Bar,Grocery,Snacks,Daybreak,3.21,4.98,true
+P0058,Fieldcraft Oat Bar,Grocery,Snacks,Fieldcraft,8.11,12.57,true
+P0059,Daybreak Mixed Nuts,Grocery,Snacks,Daybreak,6.73,10.43,true
+P0060,Fieldcraft Mixed Nuts,Grocery,Snacks,Fieldcraft,2.32,3.60,true
+P0061,Daybreak Dark Chocolate,Grocery,Snacks,Daybreak,2.78,4.31,true
+P0062,Fieldcraft Dark Chocolate,Grocery,Snacks,Fieldcraft,1.01,1.57,true
+P0063,Daybreak Rice Crackers,GROCERY,Snacks,Daybreak,2.88,4.46,true
+P0064,Fieldcraft Rice Crackers,Grocery,Snacks,Fieldcraft,4.40,6.82,true

@@ -1,0 +1,50 @@
+name: "retail_medallion_analytics"
+version: "1.0.0"
+config-version: 2
+
+profile: "retail_medallion_analytics"
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
+analysis-paths: ["analyses"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+quoting:
+  database: false
+  schema: false
+  identifier: false
+
+vars:
+  # Floor for the whole pipeline: anything older is ignored.
+  sales_start_date: "2024-01-01"
+
+seeds:
+  retail_medallion_analytics:
+    +schema: raw_retail
+    +quote_columns: false
+
+models:
+  retail_medallion_analytics:
+    # Bronze
+    staging:
+      +materialized: view
+      +schema: staging
+    # Silver
+    intermediate:
+      +materialized: ephemeral
+      +schema: intermediate
+    # Gold
+    marts:
+      +materialized: table
+      +schema: marts
+
+tests:
+  retail_medallion_analytics:
+    +store_failures: false
+    +severity: error

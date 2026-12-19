@@ -1,0 +1,13 @@
+store_id,store_name,region,city,country_code,store_type,opened_date
+ST001,Amsterdam Centraal,North,Amsterdam,NL,flagship,2015-03-01
+ST002,Rotterdam Blaak,North,Rotterdam,NL,standard,2016-09-15
+ST003,Utrecht Hoog Catharijne,North,Utrecht,NL,standard,2017-05-20
+ST004,Eindhoven Centrum,South,Eindhoven,NL,standard,2018-11-02
+ST005,Antwerpen Meir,South,Antwerp,BE,flagship,2016-04-11
+ST006,Brussel Toison d'Or,South,Brussels,BE,standard,2019-02-28
+ST007,Gent Korenmarkt,South,Ghent,BE,compact,2020-07-07
+ST008,Koln Schildergasse,East,Cologne,DE,flagship,2014-08-19
+ST009,Dusseldorf Ko,East,Dusseldorf,DE,standard,2017-10-05
+ST010,Hamburg Monckebergstrasse,East,Hamburg,DE,standard,2019-06-14
+ST011,Paris Rivoli,West,Paris,FR,flagship,2013-12-01
+ST012,Lyon Part-Dieu,West,Lyon,FR,compact,2021-03-22

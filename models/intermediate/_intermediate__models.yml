@@ -1,0 +1,209 @@
+version: 2
+
+models:
+  - name: int_sales_lines_enriched
+    description: >
+      Silver. One row per order line, joined to its order header and to the
+      product catalogue, with gross, net, cost and margin amounts derived once.
+      Lines on cancelled or pending orders, and returned lines, are kept but
+      contribute zero to every `recognised_*` measure.
+    columns:
+      - name: order_line_id
+        description: Primary key. Natural key of the order line.
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: Order this line belongs to.
+        data_tests:
+          - not_null
+      - name: store_id
+        description: Store the order was placed in.
+        data_tests:
+          - not_null
+      - name: customer_id
+        description: Customer who placed the order. Null for guest checkouts.
+      - name: order_date
+        description: Calendar date the order was placed.
+        data_tests:
+          - not_null
+      - name: product_id
+        description: Product sold on this line.
+        data_tests:
+          - not_null
+      - name: category
+        description: Top-level merchandising category of the product.
+        data_tests:
+          - not_null
+      - name: quantity
+        description: Units on the line, whatever the order status.
+        data_tests:
+          - not_null
+      - name: is_returned
+        description: Whether the line was subsequently returned.
+        data_tests:
+          - not_null
+      - name: is_revenue_recognised
+        description: True when the order is completed and the line was not returned.
+        data_tests:
+          - not_null
+      - name: gross_amount
+        description: Quantity x unit price, before discount and excluding tax.
+        data_tests:
+          - not_null
+      - name: net_amount
+        description: Gross amount less discount, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: cost_amount
+        description: Quantity x standard unit cost.
+        data_tests:
+          - not_null
+      - name: gross_margin_amount
+        description: Net amount less cost amount.
+        data_tests:
+          - not_null
+      - name: recognised_quantity
+        description: Quantity, or zero when revenue is not recognised.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: recognised_net_amount
+        description: Net amount, or zero when revenue is not recognised.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: recognised_gross_amount
+        description: Gross amount, or zero when revenue is not recognised.
+        data_tests:
+          - not_null
+      - name: recognised_discount_amount
+        description: Discount amount, or zero when revenue is not recognised.
+        data_tests:
+          - not_null
+      - name: recognised_cost_amount
+        description: Cost amount, or zero when revenue is not recognised.
+        data_tests:
+          - not_null
+
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "net_amount <= gross_amount"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "recognised_net_amount <= net_amount"
+
+  - name: int_customer_orders_aggregated
+    description: >
+      Silver. One row per customer with at least one recognised order line.
+      Recency is measured against the latest order date in the warehouse, not
+      `current_date`, so the result is reproducible.
+    columns:
+      - name: customer_id
+        description: Primary key. Natural key of the customer.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_crm__customers')
+                field: customer_id
+      - name: order_count
+        description: Distinct recognised orders the customer has placed.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
+      - name: first_order_date
+        description: Date of the customer's first recognised order.
+        data_tests:
+          - not_null
+      - name: most_recent_order_date
+        description: Date of the customer's most recent recognised order.
+        data_tests:
+          - not_null
+      - name: lifetime_units
+        description: Units bought across all recognised order lines.
+        data_tests:
+          - not_null
+      - name: lifetime_revenue_amount
+        description: Net revenue across all recognised order lines, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: lifetime_margin_amount
+        description: Net revenue less cost across all recognised order lines.
+        data_tests:
+          - not_null
+      - name: average_order_value_amount
+        description: Lifetime revenue divided by order count.
+        data_tests:
+          - not_null
+      - name: days_since_last_order
+        description: Days between the most recent order and `as_of_date`.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: as_of_date
+        description: Latest recognised order date in the warehouse.
+        data_tests:
+          - not_null
+
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "first_order_date <= most_recent_order_date"
+
+  - name: int_inventory_snapshots_ranked
+    description: >
+      Silver. Every weekly stock snapshot, with `recency_rank = 1` marking the
+      most recent snapshot for each store and product.
+    columns:
+      - name: snapshot_date
+        description: Date the snapshot was taken.
+        data_tests:
+          - not_null
+      - name: store_id
+        description: Store the stock is held in.
+        data_tests:
+          - not_null
+      - name: product_id
+        description: Product the stock is of.
+        data_tests:
+          - not_null
+      - name: quantity_on_hand
+        description: Units physically in the store at the snapshot moment.
+        data_tests:
+          - not_null
+      - name: reorder_point
+        description: Stock level at or below which the store should reorder.
+        data_tests:
+          - not_null
+      - name: recency_rank
+        description: 1 for the most recent snapshot per store and product, ascending by age.
+        data_tests:
+          - not_null
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [store_id, product_id, recency_rank]

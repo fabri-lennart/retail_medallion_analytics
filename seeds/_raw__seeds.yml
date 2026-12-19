@@ -1,0 +1,191 @@
+version: 2
+
+# The seeds are the raw layer. Locally and in CI they are what dbt loads into
+# the `raw_retail` schema; on GCP the same CSVs bootstrap the `raw_retail`
+# dataset. Either way the sources in `models/staging/_*__sources.yml` point at
+# the tables these produce, so the staging models never change between targets.
+#
+# `column_types` is deliberately explicit: it pins the contract at the boundary
+# rather than letting each warehouse guess from the CSV.
+
+seeds:
+  - name: erp_stores
+    description: >
+      Raw store master data exported from the ERP. One row per physical store.
+    config:
+      column_types:
+        store_id: varchar
+        store_name: varchar
+        region: varchar
+        city: varchar
+        country_code: varchar
+        store_type: varchar
+        opened_date: date
+    columns:
+      - name: store_id
+        description: Natural key of the store.
+      - name: store_name
+        description: Store name as shown to customers.
+      - name: region
+        description: Internal commercial region the store reports into.
+      - name: city
+        description: City the store trades in.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country the store trades in.
+      - name: store_type
+        description: Store format - flagship, standard or compact.
+      - name: opened_date
+        description: Date the store opened for trade.
+
+  - name: erp_products
+    description: >
+      Raw product catalogue exported from the ERP. One row per product (SKU).
+      Category casing is inconsistent in the source; staging normalises it.
+    config:
+      column_types:
+        product_id: varchar
+        product_name: varchar
+        category: varchar
+        subcategory: varchar
+        brand: varchar
+        unit_cost_amount: numeric(18, 2)
+        list_price_amount: numeric(18, 2)
+        is_active: boolean
+    columns:
+      - name: product_id
+        description: Natural key of the product.
+      - name: product_name
+        description: Product name as shown to customers.
+      - name: category
+        description: Top-level merchandising category. Casing is inconsistent at source.
+      - name: subcategory
+        description: Merchandising subcategory within the category.
+      - name: brand
+        description: Brand the product is sold under.
+      - name: unit_cost_amount
+        description: Standard cost of one unit, excluding tax.
+      - name: list_price_amount
+        description: Catalogue price of one unit, excluding tax.
+      - name: is_active
+        description: Whether the product is currently sellable.
+
+  - name: crm_customers
+    description: >
+      Raw customer records exported from the CRM. One row per customer.
+      Emails arrive with mixed casing and stray whitespace.
+    config:
+      column_types:
+        customer_id: varchar
+        first_name: varchar
+        last_name: varchar
+        email: varchar
+        signup_date: date
+        loyalty_tier: varchar
+        birth_date: date
+        city: varchar
+        country_code: varchar
+    columns:
+      - name: customer_id
+        description: Natural key of the customer.
+      - name: first_name
+        description: Customer given name.
+      - name: last_name
+        description: Customer family name.
+      - name: email
+        description: Contact email, as the CRM exports it.
+      - name: signup_date
+        description: Date the customer account was created.
+      - name: loyalty_tier
+        description: Loyalty programme tier the customer currently sits in.
+      - name: birth_date
+        description: Customer date of birth.
+      - name: city
+        description: City of the customer's address.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country of the customer's address.
+
+  - name: pos_sales
+    description: >
+      Raw order headers from the point-of-sale system. One row per order.
+      `customer_id` is empty for guest checkouts.
+    config:
+      column_types:
+        order_id: varchar
+        store_id: varchar
+        customer_id: varchar
+        order_ts: timestamp
+        channel: varchar
+        payment_method: varchar
+        order_status: varchar
+        currency_code: varchar
+    columns:
+      - name: order_id
+        description: Natural key of the order, assigned by the POS.
+      - name: store_id
+        description: Store the order was placed in.
+      - name: customer_id
+        description: Customer who placed the order. Empty for guest checkouts.
+      - name: order_ts
+        description: Timestamp the order was placed, store local time.
+      - name: channel
+        description: Sales channel the order came through.
+      - name: payment_method
+        description: How the order was paid for.
+      - name: order_status
+        description: Lifecycle state of the order as the POS last reported it.
+      - name: currency_code
+        description: ISO 4217 currency of all amounts on the order.
+
+  - name: pos_sales_lines
+    description: >
+      Raw order lines from the point-of-sale system. One row per product per order.
+    config:
+      column_types:
+        order_line_id: varchar
+        order_id: varchar
+        product_id: varchar
+        quantity: integer
+        unit_price_amount: numeric(18, 2)
+        discount_amount: numeric(18, 2)
+        tax_amount: numeric(18, 2)
+        is_returned: boolean
+    columns:
+      - name: order_line_id
+        description: Natural key of the order line, assigned by the POS.
+      - name: order_id
+        description: Order this line belongs to.
+      - name: product_id
+        description: Product sold on this line.
+      - name: quantity
+        description: Units sold on this line.
+      - name: unit_price_amount
+        description: List price per unit at the time of sale, excluding tax.
+      - name: discount_amount
+        description: Discount applied to the whole line, excluding tax.
+      - name: tax_amount
+        description: Tax charged on the line.
+      - name: is_returned
+        description: Whether the line was subsequently returned.
+
+  - name: erp_inventory_snapshots
+    description: >
+      Raw weekly stock-on-hand snapshots from the ERP.
+      One row per snapshot date per store per product.
+    config:
+      column_types:
+        snapshot_date: date
+        store_id: varchar
+        product_id: varchar
+        quantity_on_hand: integer
+        reorder_point: integer
+    columns:
+      - name: snapshot_date
+        description: Date the snapshot was taken. Snapshots run every Monday.
+      - name: store_id
+        description: Store the stock is held in.
+      - name: product_id
+        description: Product the stock is of.
+      - name: quantity_on_hand
+        description: Units physically in the store at the snapshot moment.
+      - name: reorder_point
+        description: Stock level at or below which the store should reorder.

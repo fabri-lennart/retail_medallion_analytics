@@ -1,0 +1,67 @@
+version: 2
+
+sources:
+  - name: pos
+    description: >
+      Point-of-sale system. Emits one order header and one row per order line for
+      every transaction, in every store and every online channel.
+    database: "{{ target.database }}"
+    schema: raw_retail
+    loaded_at_field: null
+
+    tables:
+      - name: sales
+        identifier: pos_sales
+        description: Order headers. One row per order.
+        columns:
+          - name: order_id
+            description: Natural key of the order, assigned by the POS.
+            data_tests:
+              - unique
+              - not_null
+          - name: store_id
+            description: Store the order was placed in. FK to `erp.stores`.
+            data_tests:
+              - not_null
+          - name: customer_id
+            description: Customer who placed the order. Empty for guest checkouts.
+          - name: order_ts
+            description: Timestamp the order was placed, store local time.
+            data_tests:
+              - not_null
+          - name: order_status
+            description: Lifecycle state of the order as the POS last reported it.
+          - name: currency_code
+            description: ISO 4217 currency of all amounts on the order.
+
+      - name: sales_lines
+        identifier: pos_sales_lines
+        description: Order lines. One row per product per order.
+        columns:
+          - name: order_line_id
+            description: Natural key of the order line, assigned by the POS.
+            data_tests:
+              - unique
+              - not_null
+          - name: order_id
+            description: Order this line belongs to. FK to `pos.sales`.
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('pos', 'sales')
+                    field: order_id
+          - name: product_id
+            description: Product sold on this line. FK to `erp.products`.
+            data_tests:
+              - not_null
+          - name: quantity
+            description: Units sold on this line.
+          - name: unit_price_amount
+            description: List price per unit at the time of sale, excluding tax.
+          - name: discount_amount
+            description: Discount applied to the whole line, excluding tax.
+          - name: tax_amount
+            description: Tax charged on the line.
+          - name: is_returned
+            description: Whether the line was subsequently returned.

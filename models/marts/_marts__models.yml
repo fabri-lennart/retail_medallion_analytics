@@ -1,0 +1,370 @@
+version: 2
+
+models:
+  - name: dim_store
+    description: >
+      Gold. One row per store. The conformed store dimension that every fact in
+      the marts layer joins to.
+    columns:
+      - name: store_id
+        description: Primary key. Natural key of the store.
+        data_tests:
+          - unique
+          - not_null
+      - name: store_name
+        description: Store name as shown to customers.
+        data_tests:
+          - not_null
+      - name: region
+        description: Internal commercial region the store reports into.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["North", "South", "East", "West"]
+      - name: city
+        description: City the store trades in.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country the store trades in.
+        data_tests:
+          - not_null
+      - name: store_type
+        description: Store format.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["flagship", "standard", "compact"]
+      - name: opened_date
+        description: Date the store opened for trade.
+        data_tests:
+          - not_null
+      - name: is_flagship
+        description: Convenience flag, true when `store_type` is flagship.
+        data_tests:
+          - not_null
+
+  - name: dim_product
+    description: >
+      Gold. One row per product (SKU). The conformed product dimension.
+      `list_margin_pct` is the catalogue margin and ignores discounts actually
+      given; realised margin is on `fct_sales`.
+    columns:
+      - name: product_id
+        description: Primary key. Natural key of the product.
+        data_tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: Product name as shown to customers.
+        data_tests:
+          - not_null
+      - name: category
+        description: Top-level merchandising category, lower-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["electronics", "home & kitchen", "apparel", "grocery"]
+      - name: subcategory
+        description: Merchandising subcategory, lower-cased.
+        data_tests:
+          - not_null
+      - name: brand
+        description: Brand the product is sold under.
+        data_tests:
+          - not_null
+      - name: unit_cost_amount
+        description: Standard cost of one unit, excluding tax.
+        data_tests:
+          - not_null
+      - name: list_price_amount
+        description: Catalogue price of one unit, excluding tax.
+        data_tests:
+          - not_null
+      - name: list_margin_pct
+        description: Catalogue margin as a percentage of list price.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: price_band
+        description: Coarse price grouping used for merchandising reports.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["value", "mid", "premium"]
+      - name: is_active
+        description: Whether the product is currently sellable.
+        data_tests:
+          - not_null
+
+  - name: dim_customer
+    description: >
+      Gold. One row per customer, with lifetime order history folded in.
+      Customers who have never placed a recognised order are kept with zeroed
+      history and `customer_status = 'never_ordered'`.
+    columns:
+      - name: customer_id
+        description: Primary key. Natural key of the customer.
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: Customer given name.
+        data_tests:
+          - not_null
+      - name: last_name
+        description: Customer family name.
+        data_tests:
+          - not_null
+      - name: full_name
+        description: First and last name concatenated, for display.
+        data_tests:
+          - not_null
+      - name: email
+        description: Contact email, trimmed and lower-cased.
+        data_tests:
+          - unique
+          - not_null
+      - name: signup_date
+        description: Date the customer account was created.
+        data_tests:
+          - not_null
+      - name: loyalty_tier
+        description: Loyalty programme tier.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["bronze", "silver", "gold", "platinum"]
+      - name: birth_date
+        description: Customer date of birth.
+      - name: city
+        description: City of the customer's address.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country of the customer's address.
+        data_tests:
+          - not_null
+      - name: first_order_date
+        description: Date of the customer's first recognised order. Null if they never ordered.
+      - name: most_recent_order_date
+        description: Date of the customer's most recent recognised order. Null if they never ordered.
+      - name: order_count
+        description: Distinct recognised orders placed. Zero if they never ordered.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: lifetime_units
+        description: Units bought across all recognised order lines.
+        data_tests:
+          - not_null
+      - name: lifetime_revenue_amount
+        description: Net revenue across all recognised order lines, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: lifetime_margin_amount
+        description: Net revenue less cost across all recognised order lines.
+        data_tests:
+          - not_null
+      - name: average_order_value_amount
+        description: Lifetime revenue divided by order count. Null if they never ordered.
+      - name: days_since_last_order
+        description: Days between the most recent order and the latest order date in the warehouse.
+      - name: customer_status
+        description: Recency segment derived from `days_since_last_order`.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["never_ordered", "active", "cooling", "lapsed"]
+
+  - name: fct_sales
+    description: >
+      Gold. One row per store per product per day. Revenue excludes tax,
+      cancelled orders and returned lines; those are reported in their own
+      measures instead of being dropped. Incremental on `sales_date` with a
+      three-day look-back for late-arriving lines.
+    columns:
+      - name: sales_key
+        description: Primary key. Surrogate of store_id, product_id and sales_date.
+        data_tests:
+          - unique
+          - not_null
+      - name: store_id
+        description: Store the sales happened in. FK to `dim_store`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_store')
+                field: store_id
+      - name: product_id
+        description: Product sold. FK to `dim_product`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: sales_date
+        description: Calendar date the orders were placed.
+        data_tests:
+          - not_null
+      - name: order_count
+        description: Distinct orders touching this store, product and day.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
+      - name: order_line_count
+        description: Order lines rolled up into this row.
+        data_tests:
+          - not_null
+      - name: units_sold
+        description: Units on recognised lines. Zero when nothing was recognised that day.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: gross_revenue_amount
+        description: Recognised revenue before discount, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: discount_amount
+        description: Discount given on recognised lines, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: revenue_amount
+        description: Net recognised revenue, excluding tax, cancellations and returns.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: cost_amount
+        description: Standard cost of the recognised units.
+        data_tests:
+          - not_null
+      - name: gross_margin_amount
+        description: Revenue less cost.
+        data_tests:
+          - not_null
+      - name: gross_margin_pct
+        description: Margin as a percentage of revenue. Null when revenue is zero.
+      - name: returned_units
+        description: Units on lines that were returned.
+        data_tests:
+          - not_null
+      - name: returned_amount
+        description: Net amount on lines that were returned, excluding tax.
+        data_tests:
+          - not_null
+      - name: cancelled_units
+        description: Units on lines belonging to a cancelled order.
+        data_tests:
+          - not_null
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [store_id, product_id, sales_date]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue_amount = gross_revenue_amount - discount_amount"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "order_line_count >= order_count"
+
+  - name: fct_inventory_position
+    description: >
+      Gold. One row per store per product at the most recent stock snapshot,
+      with on-hand stock measured against the reorder point and against the
+      trailing 28-day sales rate for that store and product.
+    columns:
+      - name: inventory_position_key
+        description: Primary key. Surrogate of store_id and product_id.
+        data_tests:
+          - unique
+          - not_null
+      - name: snapshot_date
+        description: Date of the snapshot this position was taken from.
+        data_tests:
+          - not_null
+      - name: store_id
+        description: Store the stock is held in. FK to `dim_store`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_store')
+                field: store_id
+      - name: product_id
+        description: Product the stock is of. FK to `dim_product`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: quantity_on_hand
+        description: Units physically in the store at the snapshot moment.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: reorder_point
+        description: Stock level at or below which the store should reorder.
+        data_tests:
+          - not_null
+      - name: units_sold_28d
+        description: Recognised units sold in that store, for that product, in the 28 days to the snapshot.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: average_daily_units_sold
+        description: "`units_sold_28d` divided by 28."
+        data_tests:
+          - not_null
+      - name: days_of_cover
+        description: Days the current stock lasts at the trailing sales rate. Null when nothing sold.
+      - name: is_below_reorder_point
+        description: True when on-hand stock is at or below the reorder point.
+        data_tests:
+          - not_null
+      - name: stock_status
+        description: Action-oriented summary of the position.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["out_of_stock", "reorder_now", "low_cover", "healthy"]
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [store_id, product_id]

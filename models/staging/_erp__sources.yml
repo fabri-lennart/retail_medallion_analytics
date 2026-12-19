@@ -1,0 +1,73 @@
+version: 2
+
+sources:
+  - name: erp
+    description: >
+      ERP system of record for master data (stores, products) and for the weekly
+      stock-on-hand snapshots taken at each store.
+    database: "{{ target.database }}"
+    schema: raw_retail
+
+    tables:
+      - name: stores
+        identifier: erp_stores
+        description: Store master data. One row per physical store.
+        columns:
+          - name: store_id
+            description: Natural key of the store.
+            data_tests:
+              - unique
+              - not_null
+          - name: store_name
+            description: Store name as shown to customers.
+          - name: region
+            description: Internal commercial region the store reports into.
+          - name: country_code
+            description: ISO 3166-1 alpha-2 country the store trades in.
+          - name: opened_date
+            description: Date the store opened for trade.
+
+      - name: products
+        identifier: erp_products
+        description: Product catalogue. One row per product (SKU).
+        columns:
+          - name: product_id
+            description: Natural key of the product.
+            data_tests:
+              - unique
+              - not_null
+          - name: product_name
+            description: Product name as shown to customers.
+          - name: category
+            description: Top-level merchandising category. Casing is inconsistent at source.
+          - name: subcategory
+            description: Merchandising subcategory within the category.
+          - name: unit_cost_amount
+            description: Standard cost of one unit, excluding tax.
+          - name: list_price_amount
+            description: Catalogue price of one unit, excluding tax.
+          - name: is_active
+            description: Whether the product is currently sellable.
+
+      - name: inventory_snapshots
+        identifier: erp_inventory_snapshots
+        description: >
+          Weekly stock-on-hand snapshot. One row per snapshot date per store per
+          product. Taken every Monday.
+        columns:
+          - name: snapshot_date
+            description: Date the snapshot was taken.
+            data_tests:
+              - not_null
+          - name: store_id
+            description: Store the stock is held in. FK to `erp.stores`.
+            data_tests:
+              - not_null
+          - name: product_id
+            description: Product the stock is of. FK to `erp.products`.
+            data_tests:
+              - not_null
+          - name: quantity_on_hand
+            description: Units physically in the store at the snapshot moment.
+          - name: reorder_point
+            description: Stock level at or below which the store should reorder.

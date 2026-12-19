@@ -1,0 +1,281 @@
+version: 2
+
+models:
+  - name: stg_pos__sales
+    description: >
+      Bronze. One row per order from the point-of-sale system, cast and renamed.
+      Guest checkouts carry a null `customer_id`. Orders before
+      `var('sales_start_date')` are excluded.
+    columns:
+      - name: order_id
+        description: Primary key. Natural key of the order.
+        data_tests:
+          - unique
+          - not_null
+      - name: store_id
+        description: Store the order was placed in. FK to `stg_erp__stores`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_erp__stores')
+                field: store_id
+      - name: customer_id
+        description: Customer who placed the order. Null for guest checkouts.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_crm__customers')
+                field: customer_id
+      - name: order_date
+        description: Calendar date the order was placed.
+        data_tests:
+          - not_null
+      - name: ordered_at
+        description: Timestamp the order was placed.
+        data_tests:
+          - not_null
+      - name: channel
+        description: Sales channel the order came through, lower-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["in_store", "online", "click_and_collect"]
+      - name: payment_method
+        description: How the order was paid for, lower-cased.
+        data_tests:
+          - not_null
+      - name: order_status
+        description: Lifecycle state of the order, lower-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["completed", "cancelled", "pending"]
+      - name: currency_code
+        description: ISO 4217 currency of all amounts on the order, upper-cased.
+        data_tests:
+          - not_null
+
+  - name: stg_pos__sales_lines
+    description: >
+      Bronze. One row per product per order from the point-of-sale system, cast
+      and renamed. No amounts are derived here -- that happens in intermediate.
+    columns:
+      - name: order_line_id
+        description: Primary key. Natural key of the order line.
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        description: Order this line belongs to. FK to `stg_pos__sales`.
+        data_tests:
+          - not_null
+      - name: product_id
+        description: Product sold on this line. FK to `stg_erp__products`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_erp__products')
+                field: product_id
+      - name: quantity
+        description: Units sold on this line.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
+      - name: unit_price_amount
+        description: List price of one unit at the time of sale, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: discount_amount
+        description: Discount applied to the whole line, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: tax_amount
+        description: Tax charged on the line.
+        data_tests:
+          - not_null
+      - name: is_returned
+        description: Whether the line was subsequently returned.
+        data_tests:
+          - not_null
+
+  - name: stg_erp__stores
+    description: Bronze. One row per physical store, cast and renamed.
+    columns:
+      - name: store_id
+        description: Primary key. Natural key of the store.
+        data_tests:
+          - unique
+          - not_null
+      - name: store_name
+        description: Store name as shown to customers.
+        data_tests:
+          - not_null
+      - name: region
+        description: Internal commercial region the store reports into.
+        data_tests:
+          - not_null
+      - name: city
+        description: City the store trades in.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country, upper-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["NL", "BE", "DE", "FR"]
+      - name: store_type
+        description: Store format, lower-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["flagship", "standard", "compact"]
+      - name: opened_date
+        description: Date the store opened for trade.
+        data_tests:
+          - not_null
+
+  - name: stg_erp__products
+    description: >
+      Bronze. One row per product (SKU), cast and renamed. Category and
+      subcategory are lower-cased here because the ERP exports them inconsistently.
+    columns:
+      - name: product_id
+        description: Primary key. Natural key of the product.
+        data_tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: Product name as shown to customers.
+        data_tests:
+          - not_null
+      - name: category
+        description: Top-level merchandising category, lower-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["electronics", "home & kitchen", "apparel", "grocery"]
+      - name: subcategory
+        description: Merchandising subcategory, lower-cased.
+        data_tests:
+          - not_null
+      - name: brand
+        description: Brand the product is sold under.
+        data_tests:
+          - not_null
+      - name: unit_cost_amount
+        description: Standard cost of one unit, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: list_price_amount
+        description: Catalogue price of one unit, excluding tax.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: is_active
+        description: Whether the product is currently sellable.
+        data_tests:
+          - not_null
+
+  - name: stg_crm__customers
+    description: >
+      Bronze. One row per customer, cast and renamed. Email is trimmed and
+      lower-cased so it can be used as a join or dedupe key downstream.
+    columns:
+      - name: customer_id
+        description: Primary key. Natural key of the customer.
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: Customer given name.
+        data_tests:
+          - not_null
+      - name: last_name
+        description: Customer family name.
+        data_tests:
+          - not_null
+      - name: email
+        description: Contact email, trimmed and lower-cased.
+        data_tests:
+          - unique
+          - not_null
+      - name: signup_date
+        description: Date the customer account was created.
+        data_tests:
+          - not_null
+      - name: loyalty_tier
+        description: Loyalty programme tier, lower-cased.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["bronze", "silver", "gold", "platinum"]
+      - name: birth_date
+        description: Customer date of birth.
+      - name: city
+        description: City of the customer's address.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country, upper-cased.
+        data_tests:
+          - not_null
+
+  - name: stg_erp__inventory_snapshots
+    description: >
+      Bronze. One row per snapshot date per store per product, cast and renamed.
+      Snapshots are taken weekly, on Mondays.
+    columns:
+      - name: snapshot_date
+        description: Date the snapshot was taken.
+        data_tests:
+          - not_null
+      - name: store_id
+        description: Store the stock is held in. FK to `stg_erp__stores`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_erp__stores')
+                field: store_id
+      - name: product_id
+        description: Product the stock is of. FK to `stg_erp__products`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_erp__products')
+                field: product_id
+      - name: quantity_on_hand
+        description: Units physically in the store at the snapshot moment.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: reorder_point
+        description: Stock level at or below which the store should reorder.
+        data_tests:
+          - not_null
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [snapshot_date, store_id, product_id]

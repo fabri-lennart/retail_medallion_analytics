@@ -1,0 +1,27 @@
+[project]
+name = "retail-medallion-analytics"
+version = "0.1.0"
+description = "Retail analytics pipeline on a dbt medallion architecture (bronze -> silver -> gold)."
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+
+dependencies = [
+    "dbt-core>=1.9,<2.0",
+    "dbt-duckdb>=1.9,<2.0",
+    "dbt-bigquery>=1.9,<2.0",
+]
+
+[dependency-groups]
+dev = [
+    "shandy-sqlfmt[jinjafmt]>=0.23",
+    "dbt-bouncer>=1.5",
+]
+
+[tool.sqlfmt]
+line_length = 99
+dialect = "polyglot"
+# Vendored SQL is not ours to format.
+exclude = ["target/**/*", "dbt_packages/**/*", ".venv/**/*"]
+
+[tool.uv]
+package = false

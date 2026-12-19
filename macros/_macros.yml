@@ -1,0 +1,16 @@
+version: 2
+
+macros:
+  - name: generate_schema_name
+    description: >
+      Uses the custom schema name verbatim instead of dbt's default
+      `<target_schema>_<custom_schema>`, so one set of schema names
+      (`raw_retail`, `staging`, `intermediate`, `marts`) holds on every target.
+      Falls back to the target schema when a model declares no custom schema.
+    arguments:
+      - name: custom_schema_name
+        type: string
+        description: The `+schema` configured for the node, or none.
+      - name: node
+        type: dict
+        description: The node being resolved. Unused, as the mapping is uniform.
