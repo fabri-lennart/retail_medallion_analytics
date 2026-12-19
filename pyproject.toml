@@ -17,6 +17,11 @@ dev = [
     "dbt-bouncer>=1.5",
 ]
 
+[tool.ruff]
+# Same width as sqlfmt, so format-on-save does not fight the style the
+# scripts are already written in.
+line-length = 99
+
 [tool.sqlfmt]
 line_length = 99
 dialect = "polyglot"

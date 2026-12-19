@@ -27,6 +27,10 @@ SEEDS_DIR = Path(__file__).resolve().parents[1] / "seeds"
 rng = random.Random(SEED)
 
 
+# Hand-laid data tables: the grid reads as a table, and the formatter would
+# explode it to one element per line. Kept unformatted until the marker below.
+# fmt: off
+
 # store_id, name, region, city, country, store_type, opened_date
 STORES = [
     ("ST001", "Amsterdam Centraal", "North", "Amsterdam", "NL", "flagship", "2015-03-01"),
@@ -79,6 +83,7 @@ LAST_NAMES = [
 LOYALTY_TIERS = ["bronze", "silver", "gold", "platinum"]
 CHANNELS = ["in_store", "online", "click_and_collect"]
 PAYMENT_METHODS = ["card", "cash", "ideal", "paypal", "gift_card"]
+# fmt: on
 
 
 def write_csv(name: str, header: list[str], rows: list[list]) -> None:
@@ -166,8 +171,10 @@ def build_customers() -> list[list]:
 def seasonality(day: date) -> float:
     """Weekend uplift plus a December peak and a January trough."""
     factor = 1.45 if day.weekday() >= 5 else 1.0
+    # fmt: off
     monthly = {1: 0.75, 2: 0.8, 3: 0.95, 4: 1.0, 5: 1.05, 6: 1.0,
                7: 1.1, 8: 1.05, 9: 0.95, 10: 1.0, 11: 1.25, 12: 1.6}
+    # fmt: on
     return factor * monthly[day.month]
 
 
@@ -193,7 +200,12 @@ def build_sales(catalog: dict[str, dict]) -> tuple[list[list], list[list]]:
         store = rng.choice(STORES)
         customer_id = "" if rng.random() < GUEST_CHECKOUT_RATE else order_customers[index - 1]
         order_ts = datetime(
-            day.year, day.month, day.day, rng.randint(8, 21), rng.randint(0, 59), rng.randint(0, 59)
+            day.year,
+            day.month,
+            day.day,
+            rng.randint(8, 21),
+            rng.randint(0, 59),
+            rng.randint(0, 59),
         )
         status = rng.choices(["completed", "cancelled", "pending"], weights=[94, 4, 2])[0]
         orders.append(
