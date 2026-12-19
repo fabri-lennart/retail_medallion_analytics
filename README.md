@@ -6,7 +6,7 @@ This repo is built to be worked on by people *and* AI agents (such as [Claude Co
 
 > Structure follows [Structuring Your dbt Project for AI-Powered Development](https://xebia.com/blog/structuring-your-dbt-project-for-ai-powered-development/) (Xebia).
 
-**Status:** scaffolding. The folder structure exists; the models and configs are being filled in. See [Roadmap](#roadmap).
+**Status:** the pipeline is built and green. `dbt build` runs 226 nodes — 6 seeds, 6 staging views, 3 ephemeral intermediate models, 4 mart tables, 1 incremental fact and 209 tests — in about 11 seconds on DuckDB, and the same project has been built end to end on BigQuery. What is still open is tooling around it, not the pipeline: see [Roadmap](#roadmap).
 
 ---
 
@@ -14,6 +14,7 @@ This repo is built to be worked on by people *and* AI agents (such as [Claude Co
 
 - [What this project is for](#what-this-project-is-for)
 - [Quick start](#quick-start)
+- [Targets](#targets)
 - [Repository layout](#repository-layout)
 - [Medallion layers](#medallion-layers)
 - [How the agent reads this project](#how-the-agent-reads-this-project)
@@ -47,9 +48,9 @@ The pipeline is the artefact. The *way it is built* is the demonstration. This r
 | **Classic data engineering** | A medallion architecture implemented in dbt with enforced layer boundaries, grain, keys, tests and incremental strategy — `models/`, `dbt_project.yml`. |
 | **Writing specs an agent can execute** | Issues are specifications with explicit scope, data contract and acceptance criteria, written *before* a branch exists — see [How to submit an issue](#how-to-submit-an-issue). |
 | **Writing Markdown for machines and humans** | `CLAUDE.md` is a rulebook: unambiguous, testable statements an agent can follow and a reviewer can check. `README.md` is the human narrative. Different audiences, written differently on purpose. |
-| **Agentic development** | The agent uses real tools (`dbt-mcp`) instead of guessing, follows reusable procedures in `.claude/skills/` and `.claude/commands/`, and is constrained by hooks in `.claude/settings.local.json`. |
-| **Quality that is automatic, not optional** | `dbt-bouncer` for conventions, `sqlfmt` on every edit, `dbt build` for proof — and the same checks in CI, so the standard holds whoever wrote the line. |
-| **Engineering discipline** | A documented [branch strategy](#branch-strategy), one issue → one branch → one PR, protected `main`, and AI review as a merge gate in `.github/workflows/`. |
+| **Agentic development** | The agent is constrained by hooks, and every rule it must follow is written down in `CLAUDE.md` rather than re-explained each session. *(`.mcp.json`, skills and slash commands are on the [roadmap](#roadmap), not built.)* |
+| **Quality that is automatic, not optional** | `dbt-bouncer` for conventions, `sqlfmt` on every edit, `dbt build` for proof. CI runs `sqlfmt --diff` and `dbt parse` today; the full build is on the [roadmap](#roadmap). |
+| **Engineering discipline** | A documented [branch strategy](#branch-strategy), [commit conventions](#commit-conventions) followed from the first commit, and a six-point issue spec. *(Branch protection and AI review are on the [roadmap](#roadmap).)* |
 
 Three principles hold it together:
 
@@ -72,7 +73,30 @@ uv run dbt build                                 # build + test everything
 uv run dbt-bouncer --config-file dbt_bouncer.yml # check conventions
 ```
 
-To develop with an agent, open the repo in Claude Code. It picks up `CLAUDE.md`, `.mcp.json` and `.claude/` on its own.
+That runs against **DuckDB**, the default `dev` target — no cloud account, no cost. A `prod` target for BigQuery exists and reads everything from environment variables; see [Targets](#targets).
+
+To develop with an agent, open the repo in Claude Code. It picks up `CLAUDE.md` on its own.
+
+---
+
+## Targets
+
+| Target | Warehouse | Use |
+|---|---|---|
+| `dev` *(default)* | DuckDB, file under `target/` | Everyday work. Costs nothing. |
+| `ci` | DuckDB, in-memory | GitHub Actions. |
+| `prod` | BigQuery | Proving it on a real warehouse. |
+
+`profiles.yml` is committed and holds **no credentials**. BigQuery takes its project, dataset and location from environment variables and defaults to `oauth`:
+
+```bash
+export DBT_BIGQUERY_PROJECT=<your-gcp-project>
+export DBT_BIGQUERY_DATASET=retail_analytics
+export DBT_BIGQUERY_LOCATION=US        # must match where your datasets live
+uv run dbt build --target prod
+```
+
+Building on `prod` creates three datasets — `raw_retail`, `staging` and `marts`. They are small, but they are yours to delete when you are done.
 
 ---
 
@@ -84,41 +108,46 @@ retail_medallion_analytics/
 ├── CLAUDE.md                 ← 1. The agent's rulebook (read first)
 ├── README.md                 ←    Project overview for humans (this file)
 │
-├── .mcp.json                 ← 2. Tools the agent is allowed to use
-├── .claude/
-│   ├── settings.local.json   ← 3. Hooks + permissions (automatic guardrails)
-│   ├── skills/               ← 4. Step-by-step "how to think" guides
-│   └── commands/             ← 5. Slash commands, "how to build" templates
+├── dbt_project.yml           ← 2. dbt configuration (layers, materializations)
+├── profiles.yml              ←    Targets: dev/ci on DuckDB, prod on BigQuery
+├── dbt_bouncer.yml           ← 3. Convention checks (naming, tests, docs)
+├── pyproject.toml            ←    Pinned tools (dbt, sqlfmt, dbt-bouncer)
 │
-├── dbt_project.yml           ←    dbt configuration (layers, materializations)
-├── dbt_bouncer.yml           ←    Convention checks (naming, tests, docs)
-├── pyproject.toml            ←    Python dependencies (dbt, sqlfmt, dbt-bouncer…)
-│
-├── models/                   ←    The actual pipeline
+├── seeds/                    ← 4. Raw CSVs standing in for POS, ERP and CRM
+├── models/                   ← 5. The actual pipeline
 │   ├── staging/              ←    Bronze: clean copy of each source
 │   ├── intermediate/         ←    Silver: business logic and joins
 │   └── marts/                ←    Gold: final facts and dimensions
+├── macros/                   ←    generate_schema_name: one schema per layer
+├── tests/                    ←    Singular tests: reconciliation, boundaries
+│
+├── scripts/
+│   └── generate_seed_data.py ←    Deterministic, deliberately dirty seed data
 │
 └── .github/
-    └── workflows/            ← 6. CI/CD + agentic workflows (AI PR review, etc.)
+    └── workflows/
+        └── lint.yml          ← 6. CI: sqlfmt --diff + dbt parse
 ```
+
+> `.mcp.json` and `.claude/settings.local.json` exist locally as gitignored placeholders. Skills, slash commands and the MCP server are on the [roadmap](#roadmap).
 
 <details>
 <summary>File-by-file reference</summary>
 
 | Path | Who reads it | What it contains |
 |---|---|---|
-| `CLAUDE.md` | Agent + humans | Naming per layer, SQL style, materializations, required tests and docs. **The single source of truth.** |
+| `CLAUDE.md` | Agent + humans | Naming per layer, SQL style, materializations, required tests and docs, YAML conventions, targets. **The single source of truth.** |
 | `README.md` | Humans | What the project is, why it exists, how it is organized. |
-| `.mcp.json` | Agent | [`dbt-mcp`](https://github.com/dbt-labs/dbt-mcp): run `dbt compile/build/test`, read models, columns and lineage for real. |
-| `.claude/settings.local.json` | Claude Code | Hooks (`sqlfmt` after every SQL edit, block `git push --force`, block reading `.env`) and permissions. |
-| `.claude/skills/` | Agent | Guides for judgment: explain a model, review a model, suggest tests. |
-| `.claude/commands/` | Agent + humans | Templates that create files: `/new-staging-model`, `/add-tests`, `/add-docs`. |
-| `dbt_project.yml` | dbt | Paths and default materialization per layer. |
-| `dbt_bouncer.yml` | [`dbt-bouncer`](https://github.com/godatadriven/dbt-bouncer) | "staging starts with `stg_`", "every model has a description", "marts never reference staging". |
-| `pyproject.toml` | `uv` / pip | Pinned tool versions, so local and CI match. |
+| `dbt_project.yml` | dbt | Paths, default materialization and schema per layer, `quoting`, project vars. |
+| `profiles.yml` | dbt | The three targets. No credentials: BigQuery reads env vars. |
+| `dbt_bouncer.yml` | [`dbt-bouncer`](https://github.com/godatadriven/dbt-bouncer) | ~35 checks: "staging starts with `stg_`", "every model has a description", "marts never reference a source". |
+| `pyproject.toml` | `uv` / pip | Pinned tool versions and `sqlfmt` / `ruff` line length, so local and CI match. |
+| `seeds/*` | dbt | Six CSVs standing in for POS, ERP and CRM, with their docs in `_raw__seeds.yml`. |
 | `models/*` | dbt | The three layers — see below. |
-| `.github/workflows/` | GitHub Actions | CI (build, test, lint, bouncer) plus AI review, CI-failure diagnosis and weekly audits. |
+| `macros/generate_schema_name.sql` | dbt | Gives each layer its own schema instead of prefixing the target's. |
+| `tests/*` | dbt | Three singular tests: `fct_sales` reconciles with staging, marts never read staging directly, no sales outside the expected window. |
+| `scripts/generate_seed_data.py` | Humans | Regenerates the seeds. Fixed RNG seed, with seasonality, guest checkouts and returns, so a broken model cannot look fine against flat data. |
+| `.github/workflows/lint.yml` | GitHub Actions | The cheap half of CI: `sqlfmt --diff` and `dbt parse --target ci`. No warehouse needed. |
 
 </details>
 
@@ -141,16 +170,16 @@ YAML files: `_<source>__sources.yml` for sources, `_<layer>__models.yml` for mod
 ## How the agent reads this project
 
 ```
- 1. CLAUDE.md           → the rules. Conflicts with anything else? CLAUDE.md wins.
- 2. README.md           → the goal and where things live.
- 3. .mcp.json (dbt-mcp) → explore what exists. Never invent a table or column.
- 4. skills / commands   → follow the procedure if one fits. Don't improvise.
- 5. write the code      → correct layer, correct naming, correct CTE pattern.
- 6. hooks + bouncer     → sqlfmt on save, conventions checked automatically.
- 7. dbt build           → prove it: the model, its tests, and everything downstream.
+ 1. CLAUDE.md        → the rules. Conflicts with anything else? CLAUDE.md wins.
+ 2. README.md        → the goal and where things live.
+ 3. the YAML         → read _<layer>__models.yml and _<source>__sources.yml.
+                       Never invent a table or a column: they are all declared.
+ 4. write the code   → correct layer, correct naming, correct CTE pattern.
+ 5. sqlfmt + bouncer → formatting and conventions checked automatically.
+ 6. dbt build        → prove it: the model, its tests, and everything downstream.
 ```
 
-CI runs the same flow against the same `CLAUDE.md`, so a rule improved once applies locally *and* in pull request reviews.
+CI runs against the same `CLAUDE.md`, so a rule improved once applies locally *and* in pull request reviews.
 
 ---
 
@@ -422,7 +451,7 @@ A pull request may be merged only when **all** of these pass:
 - [ ] `sqlfmt` clean, `dbt-bouncer` clean
 - [ ] Every new model has a description and at least `unique` + `not_null` on its primary key
 - [ ] Lineage respects the layer order: `sources → staging → intermediate → marts`
-- [ ] The AI review workflow has run and its findings are resolved or explicitly declined
+- [ ] The AI review workflow has run and its findings are resolved or explicitly declined *(once it exists — see [Roadmap](#roadmap))*
 - [ ] Every acceptance criterion in the linked issue is ticked
 - [ ] The squash commit message follows the [commit conventions](#commit-conventions) and references the issue
 
@@ -432,17 +461,29 @@ A pull request may be merged only when **all** of these pass:
 
 Built step by step, in the order the reference article recommends:
 
+**Done**
+
 - [x] Create the folder structure (medallion layers, `.claude/`, `.github/`)
-- [ ] Write `CLAUDE.md` with project conventions
+- [x] Write `CLAUDE.md` with project conventions
+- [x] Set up `dbt_project.yml`, `profiles.yml` and `pyproject.toml`
+- [x] Add `dbt-bouncer` rules (~35 checks: naming, lineage, materialization, docs, tests)
+- [x] Add hooks to enforce formatting and safety automatically
+- [x] Generate the seed data: deterministic, deliberately dirty
+- [x] Build the retail pipeline: sources → staging → intermediate → marts
+- [x] Add CI for the cheap half: `sqlfmt --diff` and `dbt parse`
+- [x] Prove it on a real warehouse: full build on BigQuery
+
+**Open**
+
+- [ ] Add a CI workflow running `dbt build --target ci` on DuckDB — free, and it closes the gap between what CI checks and what the PR checklist demands
+- [ ] Snapshots (SCD2) on `erp_products` price and `crm_customers` address
+- [ ] Custom generic tests in `tests/generic/`, beyond the three singular ones
+- [ ] Exposures, so lineage reaches the dashboard that consumes `fct_sales`
 - [ ] Configure the dbt MCP server in `.mcp.json`
-- [ ] Set up `dbt_project.yml` and `pyproject.toml`
-- [ ] Add `dbt-bouncer` rules
-- [ ] Enable the AI pull request review workflow
 - [ ] Add skills and slash commands as repeated patterns show up
-- [ ] Add hooks to enforce formatting and safety automatically
+- [ ] Enable the AI pull request review workflow
 - [ ] Add issue and pull request templates that enforce the six-point spec
 - [ ] Protect `main` (required checks, no force push, no direct commits)
-- [ ] Build the retail pipeline: sources → staging → intermediate → marts
 
 ---
 
