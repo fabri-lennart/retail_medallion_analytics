@@ -12,5 +12,5 @@ macros:
         type: string
         description: The `+schema` configured for the node, or none.
       - name: node
-        type: dict
+        type: any
         description: The node being resolved. Unused, as the mapping is uniform.
