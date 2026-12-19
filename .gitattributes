@@ -1,0 +1,7 @@
+# Windows local, Linux in CI: one line ending in the repo, LF, always.
+# Without this, core.autocrlf=true marks files dirty with an empty diff.
+* text=auto eol=lf
+
+# Never touched by the eol rules above.
+*.png binary
+*.duckdb binary
