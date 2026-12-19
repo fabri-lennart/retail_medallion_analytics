@@ -1,47 +1,49 @@
 # retail_medallion_analytics
 
-## Editar codigo: siempre a la vista en Neovim
+## Editing code: always visible in Neovim
 
-Fabri sigue el trabajo desde Neovim, no desde el transcript de Claude Code. Un
-cambio que el no ve es un cambio que no puede corregir a tiempo.
+Fabri follows the work from Neovim, not from the Claude Code transcript. A
+change they cannot see is a change they cannot correct in time.
 
-El mecanismo es automatico, via hooks en `~/.claude/settings.json`:
+The mechanism is automatic, via hooks in `~/.claude/settings.json`:
 
-1. **Antes** de cada `Edit`/`Write`, si el archivo **ya existe**, Neovim lo abre
-   en una tab y la pone delante (`ClaudeAgentOpen`).
-2. **Despues** de escribir, Neovim relee el disco al instante y `editflash`
-   reproduce el cambio letra a letra sobre el buffer (`ClaudeAgentSync`).
-3. Un archivo **nuevo** se abre en el paso 2, no en el 1. No es un descuido: un
-   buffer abierto sobre un archivo inexistente hace que Neovim suelte el prompt
-   modal W13 en cuanto el archivo aparece, y eso congela el editor. La animacion
-   se ve igual, arrancando de vacio.
-4. Cuando la animacion termina, Neovim **guarda** el buffer (`:noautocmd write`,
-   para que un format-on-save no reescriba lo recien puesto). Si el buffer tenia
-   cambios tuyos sin guardar, no lo toca: avisa y los respeta.
-5. El hook no devuelve el control hasta que Neovim dice que ha terminado
-   (`ClaudeAgentBusy` devuelve 0). Un archivo por vez: abrir, verse, guardarse,
-   siguiente. Tope de 8s por si el editor no contesta.
-6. Si no hay ningun Neovim escuchando, el hook **deniega el `Edit`/`Write`**. No
-   es un aviso: la escritura no ocurre. Antes solo imprimia un `systemMessage`,
-   que lo ve Fabri pero no el agente, asi que el agente seguia escribiendo a
-   ciegas sin enterarse.
+1. **Before** each `Edit`/`Write`, if the file **already exists**, Neovim opens
+   it in a tab and brings it to the front (`ClaudeAgentOpen`).
+2. **After** writing, Neovim re-reads the file from disk at once and `editflash`
+   replays the change letter by letter over the buffer (`ClaudeAgentSync`).
+3. A **new** file is opened in step 2, not in step 1. This is not an oversight:
+   a buffer open on a non-existent file makes Neovim throw the modal W13 prompt
+   the moment the file appears, and that freezes the editor. The animation looks
+   the same, starting from empty.
+4. When the animation ends, Neovim **saves** the buffer (`:noautocmd write`, so
+   that a format-on-save does not rewrite what was just put there). If the
+   buffer held unsaved changes of yours, it leaves them alone: it warns and
+   respects them.
+5. The hook does not hand control back until Neovim says it has finished
+   (`ClaudeAgentBusy` returns 0). One file at a time: open, be seen, be saved,
+   next. 8s cap in case the editor does not answer.
+6. If no Neovim is listening, the hook **denies the `Edit`/`Write`**. This is
+   not a warning: the write does not happen. It used to only print a
+   `systemMessage`, which Fabri sees but the agent does not, so the agent kept
+   writing blind without ever noticing.
 
-Piezas: `~/.claude/hooks/nvim-sync.ps1` y, en la config de Neovim,
+Pieces: `~/.claude/hooks/nvim-sync.ps1` and, in the Neovim config,
 `lua/fabri/core/agentserver.lua` + `autoreload.lua` + `editflash.lua`.
 
-### Reglas para mi
+### Rules for me
 
-- **Si un `Edit`/`Write` vuelve denegado por el hook, parar y decirselo.** No
-  reintentar, y no buscar otra via para escribir el archivo (`Bash`, `python`,
-  heredoc): saltarse el canal es exactamente editar a ciegas.
-- El hook busca Neovim por el registro que publica `agentserver.lua` y, si ese
-  falla, enumerando las named pipes `\\.\pipe\nvim.*`. Para que el canal exista,
-  esa instancia tiene que tener la config cargada: si Fabri abrio Neovim antes
-  de un cambio en estos archivos, hay que **reiniciarlo** (Lua cachea modulos).
-- Preferir **varios edits pequenos y seguidos** a un unico Write gigante: lo
-  primero se ve, lo segundo pasa como un borron.
-- Los cambios de **mas de 600 lineas tocadas no se animan** (limite de
-  `editflash`), solo se encienden las lineas. Si un archivo va a crecer mucho,
-  construirlo por partes.
-- Esto vale para codigo. Para archivos generados (`target/`, `logs/`,
-  `dbt_packages/`) da igual.
+- **If an `Edit`/`Write` comes back denied by the hook, stop and say so.** Do
+  not retry, and do not look for another way to write the file (`Bash`,
+  `python`, heredoc): skipping the channel is exactly editing blind.
+- The hook finds Neovim through the registry entry `agentserver.lua` publishes
+  and, failing that, by enumerating the `\\.\pipe\nvim.*` named pipes. For the
+  channel to exist, that instance must have the config loaded: if Fabri opened
+  Neovim before a change to these files, it has to be **restarted** (Lua caches
+  modules).
+- Prefer **several small edits in a row** to one giant Write: the first can be
+  followed, the second goes past as a blur.
+- Changes **touching more than 600 lines are not animated** (an `editflash`
+  limit), the lines only light up. If a file is going to grow a lot, build it
+  in parts.
+- This holds for code. For generated files (`target/`, `logs/`,
+  `dbt_packages/`) it does not matter.
